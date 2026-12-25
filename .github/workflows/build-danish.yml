@@ -1,4 +1,4 @@
-name: Build Danish HSS 3.0.4.0
+name: Build Danish HSS Server 3.0.4.0
 on:
   workflow_dispatch:
 permissions:
@@ -20,6 +20,19 @@ jobs:
         run: |
           curl -fsSL 'https://raw.githubusercontent.com/ptmwhtbrph-png/jellyfin-plugin-home-sections/ab61486bcdfd24d3a1ee6f83e1fe12fa433c8e55/src/Jellyfin.Plugin.HomeScreenSections/_Localization/da.json' -o source/src/Jellyfin.Plugin.HomeScreenSections/_Localization/da.json
           echo '422d93e46899b43f994d271a771ec68a96bb719309eed1022aa8364ec955aec9  source/src/Jellyfin.Plugin.HomeScreenSections/_Localization/da.json' | sha256sum -c -
+      - name: Pin HSS translations to Danish
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('source/src/Jellyfin.Plugin.HomeScreenSections/Services/TranslationManager.cs')
+          s = p.read_text(encoding="utf-8-sig")
+          methods = [('public string Translate(string key, string desiredLanguage, string fallbackText, TranslationMetadata? metadata = null, bool preferKey = false)', 'desiredLanguage'), ('public IDictionary<string, string>? GetTranslationPack(string language)', 'language')]
+          for signature, variable in methods:
+              marker = signature + '\n        {'
+              assert s.count(marker) == 1, signature
+              s = s.replace(marker, marker + '\n            ' + variable + ' = \"da\";', 1)
+          p.write_text(s, encoding='utf-8')
+          PY
       - name: Build for Jellyfin 12.4.0
         run: dotnet build source/src/Jellyfin.Plugin.HomeScreenSections/Jellyfin.Plugin.HomeScreenSections.csproj -c Release -p:JellyfinVersion=12.4.0 -p:GitBranch=main -o out
       - name: Verify embedded translation
@@ -32,6 +45,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: HSS-Danish-12.4.0
+          name: HSS-Danish-Forced-12.4.0
           path: out/Jellyfin.Plugin.HomeScreenSections.dll
           if-no-files-found: error
